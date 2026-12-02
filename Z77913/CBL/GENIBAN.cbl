@@ -10,7 +10,8 @@
        FILE-CONTROL.
            SELECT IBAN-FILE ASSIGN TO IBANLIST
                             ORGANIZATION IS SEQUENTIAL
-                            ACCESS MODE  IS SEQUENTIAL.
+                            ACCESS MODE  IS SEQUENTIAL
+                            FILE STATUS  IS WS-FILE-STATUS.
       *-------------
        DATA DIVISION.
       *-------------
@@ -40,6 +41,17 @@
       *    account number(7 digits) + national key BBAN(2 digits).
       *
       *-------------------------------------------------------------
+      * A cycle is a generation of one IBAN for each country,
+      * Listed above.
+      * As an exemple we generate 100 IBANs.
+      *----------------------------------------------
+       01  WS-NBR-CYCLE           PIC 9(02) VALUE 25.
+      *----------------------------------------------
+      * Level 88 define a variable as condition-name,
+      * It act as a boolean for is parent variable.
+       01  WS-FILE-STATUS       PIC X(02).
+         88 WS-FS-OK            VALUE '00'.
+         88 WS-FS-EOF           VALUE '10'.
       *
        01 WS-BANK.
          05 WS-FINAL-IBAN         PIC X(27).
@@ -96,6 +108,9 @@
        01 WS-MAX-AGENCY      PIC 9(03) VALUE 99.
        01 WS-MAX-ACC-NBR     PIC 9(01) VALUE 9.
        01 WS-COUNT           PIC 9(02).
+       01  WS-ERROR-SW                 PIC X(01) VALUE 'N'.
+           88 WS-ERROR-NO                        VALUE 'N'.
+           88 WS-ERROR-YES                       VALUE 'Y'.
       *------------------
        PROCEDURE DIVISION.
       *------------------
@@ -106,37 +121,57 @@
       *TODO: FACTORIZATION
       *
        0000-MAIN.
-           OPEN OUTPUT IBAN-FILE.
-           PERFORM 25 TIMES
-                 PERFORM 1000-IBAN-FR
+           PERFORM 1000-OPEN-FILE
+
+           IF WS-FS-OK
+              PERFORM VARYING WS-NBR-CYCLE FROM 1 BY 1
+                        UNTIL WS-NBR-CYCLE > WS-NBR-CYCLE
+                           OR WS-ERROR-YES
+
+                 PERFORM 2100-IBAN-FR
                  MOVE WS-FINAL-IBAN TO IBAN IN REC-IBAN
-                 WRITE REC-IBAN
-      *
-                 PERFORM 2000-IBAN-DE
-                 MOVE WS-DE-FINAL-IBAN TO IBAN IN REC-IBAN
-                 WRITE REC-IBAN
-      *
-                 PERFORM 3000-IBAN-LU
-                 MOVE WS-LU-FINAL-IBAN TO IBAN IN REC-IBAN
-                 WRITE REC-IBAN
-      *
-                 PERFORM 4000-IBAN-BE
-                 MOVE WS-BE-FINAL-IBAN TO IBAN IN REC-IBAN
-                 WRITE REC-IBAN
-           END-PERFORM.
-           CLOSE IBAN-FILE.
+                 PERFORM 9000-WRITE-RECORD
+
+                 IF WS-ERROR-NO
+                    PERFORM 2200-IBAN-DE
+                    MOVE WS-DE-FINAL-IBAN TO IBAN IN REC-IBAN
+                    PERFORM 9000-WRITE-RECORD
+                 END-IF
+
+                 IF WS-ERROR-NO
+                    PERFORM 2300-IBAN-LU
+                    MOVE WS-LU-FINAL-IBAN TO IBAN IN REC-IBAN
+                    PERFORM 9000-WRITE-RECORD
+                 END-IF
+
+                 IF WS-ERROR-NO
+                    PERFORM 2400-IBAN-BE
+                    MOVE WS-BE-FINAL-IBAN TO IBAN IN REC-IBAN
+                    PERFORM 9000-WRITE-RECORD
+                 END-IF
+
+              END-PERFORM
+              CLOSE IBAN-FILE
+           END-IF
            GOBACK.
       *
-       1000-IBAN-FR.
+       1000-OPEN-FILE.
+           OPEN OUTPUT IBAN-FILE.
+           IF NOT WS-FS-OK
+              DISPLAY 'OPEN FILE ERROR: ' WS-FILE-STATUS
+              GOBACK
+           END-IF.
+      *
+       2100-IBAN-FR.
            MOVE "FR" TO WS-CODE-ALPHA.
            CALL 'RANDSUB' USING BY CONTENT "FR", "INIT",
-      -                         BY REFERENCE WS-MAX, WS-RETURN
+                                BY REFERENCE WS-MAX, WS-RETURN
            MOVE WS-RETURN(4:5) TO WS-BANK-CODE
            DISPLAY 'BANK CODE: ' WS-BANK-CODE.
       *
            PERFORM UNTIL WS-AGENCY-CODE IS NOT EQUAL TO ZERO
               CALL 'RANDSUB' USING BY CONTENT " ", "NEXT",
-      -                            BY REFERENCE WS-MAX-AGENCY, WS-RETURN
+                                   BY REFERENCE WS-MAX-AGENCY, WS-RETURN
               MOVE WS-RETURN(4:5) TO WS-AGENCY-CODE
            END-PERFORM.
            DISPLAY 'BANK AGENCY: ' WS-AGENCY-CODE.
@@ -144,7 +179,7 @@
            MOVE 11 TO WS-COUNT.
            PERFORM UNTIL WS-COUNT <= 0
               CALL 'RANDSUB' USING BY CONTENT " ", "NEXT",
-      -                         BY REFERENCE WS-MAX-ACC-NBR, WS-RETURN
+                                BY REFERENCE WS-MAX-ACC-NBR, WS-RETURN
               MOVE WS-RETURN(7:1) TO WS-BANK-ACCOUNT(WS-COUNT:1)
               DISPLAY 'ACCOUNT NUMBER: ' WS-BANK-ACCOUNT
            SUBTRACT 1 FROM WS-COUNT
@@ -166,10 +201,10 @@
            MOVE 0 TO WS-REM.
       *    Country code conversion
            MOVE 'F' TO WS-CHAR.
-           PERFORM CONVERSION.
+           PERFORM 8000-CHAR-TO-NUM.
            MOVE WS-NUM-VAL TO WS-CONVERTED-CODE(1).
            MOVE 'R' TO WS-CHAR.
-           PERFORM CONVERSION.
+           PERFORM 8000-CHAR-TO-NUM.
            MOVE WS-NUM-VAL TO WS-CONVERTED-CODE(2).
       *
            DISPLAY 'CONVERTED CODE: ' WS-CODE-NUM.
@@ -211,7 +246,7 @@
            END-STRING.
            DISPLAY 'FINAL IBAN: ' WS-FINAL-IBAN.
       *
-       2000-IBAN-DE.
+       2200-IBAN-DE.
            DISPLAY '--------------------------------------------------'
       *    Reset WS value used in the previous paragraph
            INITIALIZE WS-BANK.
@@ -223,14 +258,14 @@
            INITIALIZE WS-CONVERSION.
            MOVE "DE" TO WS-CODE-ALPHA.
                  CALL 'RANDSUB' USING BY CONTENT "DE", "NEXT",
-      -                               BY REFERENCE WS-MAX, WS-RETURN
+                                      BY REFERENCE WS-MAX, WS-RETURN
                  MOVE WS-RETURN(1:8) TO WS-DE-BLZ
            DISPLAY 'BANK CODE: ' WS-DE-BLZ.
       *    Calling 10 times RANDSUB for the 10 digits in the account nbr
            MOVE 10 TO WS-COUNT.
            PERFORM UNTIL WS-COUNT <= 0
               CALL 'RANDSUB' USING BY CONTENT " ", "NEXT",
-      -                         BY REFERENCE WS-MAX-ACC-NBR, WS-RETURN
+                                BY REFERENCE WS-MAX-ACC-NBR, WS-RETURN
               MOVE WS-RETURN(7:1) TO WS-DE-ACCOUNT (WS-COUNT:1)
               DISPLAY 'ACCOUNT NUMBER: ' WS-DE-ACCOUNT
            SUBTRACT 1 FROM WS-COUNT
@@ -239,10 +274,10 @@
            MOVE 0 TO WS-REM.
       *    Country code conversion
            MOVE 'D' TO WS-CHAR.
-           PERFORM CONVERSION.
+           PERFORM 8000-CHAR-TO-NUM.
            MOVE WS-NUM-VAL TO WS-CONVERTED-CODE(1).
            MOVE 'E' TO WS-CHAR.
-           PERFORM CONVERSION.
+           PERFORM 8000-CHAR-TO-NUM.
            MOVE WS-NUM-VAL TO WS-CONVERTED-CODE(2).
       *
            DISPLAY 'CONVERTED CODE: ' WS-CODE-NUM.
@@ -280,7 +315,7 @@
            END-STRING.
            DISPLAY 'FINAL IBAN: ' WS-DE-FINAL-IBAN.
 
-       3000-IBAN-LU.
+       2300-IBAN-LU.
            DISPLAY '--------------------------------------------------'
       *    Reset WS value used in the previous paragraph
            INITIALIZE WS-BANK.
@@ -292,14 +327,14 @@
            INITIALIZE WS-CONVERSION.
            MOVE "LU" TO WS-CODE-ALPHA.
                  CALL 'RANDSUB' USING BY CONTENT "LU", "NEXT",
-      -                               BY REFERENCE WS-MAX, WS-RETURN.
+                                      BY REFERENCE WS-MAX, WS-RETURN.
                  MOVE WS-RETURN(6:3) TO WS-LU-BANK.
            DISPLAY 'BANK CODE: ' WS-LU-BANK.
       *    Calling 13 times RANDSUB for the 13 digits in the account nbr
            MOVE 13 TO WS-COUNT.
            PERFORM UNTIL WS-COUNT <= 0
               CALL 'RANDSUB' USING BY CONTENT " ", "NEXT",
-      -                         BY REFERENCE WS-MAX-ACC-NBR, WS-RETURN
+                                BY REFERENCE WS-MAX-ACC-NBR, WS-RETURN
               MOVE WS-RETURN(7:1) TO WS-LU-ACCOUNT (WS-COUNT:1)
               DISPLAY 'ACCOUNT NUMBER: ' WS-LU-ACCOUNT
            SUBTRACT 1 FROM WS-COUNT
@@ -308,10 +343,10 @@
            MOVE 0 TO WS-REM.
       *    Country code conversion
            MOVE 'L' TO WS-CHAR.
-           PERFORM CONVERSION.
+           PERFORM 8000-CHAR-TO-NUM.
            MOVE WS-NUM-VAL TO WS-CONVERTED-CODE(1).
            MOVE 'U' TO WS-CHAR.
-           PERFORM CONVERSION.
+           PERFORM 8000-CHAR-TO-NUM.
            MOVE WS-NUM-VAL TO WS-CONVERTED-CODE(2).
       *
            DISPLAY 'CONVERTED CODE: ' WS-CODE-NUM.
@@ -348,7 +383,7 @@
                   INTO WS-LU-FINAL-IBAN
            END-STRING.
            DISPLAY 'FINAL IBAN: ' WS-LU-FINAL-IBAN.
-       4000-IBAN-BE.
+       2400-IBAN-BE.
            DISPLAY '--------------------------------------------------'
       *    Reset WS value used in the previous paragraph
            INITIALIZE WS-BANK.
@@ -360,14 +395,14 @@
            INITIALIZE WS-CONVERSION.
            MOVE "BE" TO WS-CODE-ALPHA.
               CALL 'RANDSUB' USING BY CONTENT "BE", "NEXT",
-      -                            BY REFERENCE WS-MAX, WS-RETURN.
+                                   BY REFERENCE WS-MAX, WS-RETURN.
            MOVE WS-RETURN(6:3) TO WS-BE-BANK.
            DISPLAY 'BANK CODE: ' WS-BE-BANK.
       *    Calling 7 times RANDSUB for the 7 digits in the account nbr
            MOVE 7 TO WS-COUNT.
            PERFORM UNTIL WS-COUNT <= 0
               CALL 'RANDSUB' USING BY CONTENT " ", "NEXT",
-      -                         BY REFERENCE WS-MAX-ACC-NBR, WS-RETURN
+                                BY REFERENCE WS-MAX-ACC-NBR, WS-RETURN
               MOVE WS-RETURN(7:1) TO WS-BE-ACCOUNT (WS-COUNT:1)
               DISPLAY 'ACCOUNT NUMBER: ' WS-BE-ACCOUNT
            SUBTRACT 1 FROM WS-COUNT
@@ -376,10 +411,10 @@
            MOVE 0 TO WS-REM.
       *    Country code conversion
            MOVE 'B' TO WS-CHAR.
-           PERFORM CONVERSION.
+           PERFORM 8000-CHAR-TO-NUM.
            MOVE WS-NUM-VAL TO WS-CONVERTED-CODE(1).
            MOVE 'E' TO WS-CHAR.
-           PERFORM CONVERSION.
+           PERFORM 8000-CHAR-TO-NUM.
            MOVE WS-NUM-VAL TO WS-CONVERTED-CODE(2).
            DISPLAY 'CONVERTED CODE: ' WS-CODE-NUM.
       *
@@ -429,7 +464,7 @@
            END-STRING.
            DISPLAY 'FINAL IBAN: ' WS-BE-FINAL-IBAN.
       *
-       CONVERSION.
+       8000-CHAR-TO-NUM.
       *
       *    EVALUATE act as a switch case.
       *    ORD return a cardinal value of a char from EBCDIC TABLE,
@@ -447,3 +482,15 @@
                      COMPUTE WS-NUM-VAL =
                          FUNCTION ORD(WS-CHAR) - FUNCTION ORD('S') + 28
            END-EVALUATE.
+      *
+       9000-WRITE-RECORD.
+           WRITE REC-IBAN
+           IF NOT WS-FS-OK
+              PERFORM 9900-WRITE-ERROR
+           END-IF.
+      *
+       9900-WRITE-ERROR.
+           DISPLAY 'WRITE ERROR: ' WS-FILE-STATUS.
+           MOVE 16 TO RETURN-CODE.
+           SET WS-ERROR-YES TO TRUE.
+      *
