@@ -48,3 +48,9 @@ The pipeline uses a hybrid storage model reflecting enterprise mainframe banking
    - `DSNHPC` (DB2 precompiler)
    - `DCLGEN` (Declarations generator for SQL)
    - DB2 `LOAD` (Loading large amount of data in DB2)
+
+
+## Ressources
+
+- https://www.ibm.com/docs/en/cobol-zos/6.3.0
+- https://www.mainframemaster.com
