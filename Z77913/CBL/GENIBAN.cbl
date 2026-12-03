@@ -45,7 +45,7 @@
       * Listed above.
       * As an exemple we generate 100 IBANs.
       *----------------------------------------------
-       01  WS-NBR-CYCLE           PIC 9(02) VALUE 25.
+       01  WS-MAX-CYCLE           PIC 9(02) VALUE 25.
       *----------------------------------------------
       * Level 88 define a variable as condition-name,
       * It act as a boolean for is parent variable.
@@ -108,6 +108,8 @@
        01 WS-MAX-AGENCY      PIC 9(03) VALUE 99.
        01 WS-MAX-ACC-NBR     PIC 9(01) VALUE 9.
        01 WS-COUNT           PIC 9(02).
+       01 WS-COUNT-CYCLE     PIC 9(02) VALUE 0.
+      *
        01  WS-ERROR-SW                 PIC X(01) VALUE 'N'.
            88 WS-ERROR-NO                        VALUE 'N'.
            88 WS-ERROR-YES                       VALUE 'Y'.
@@ -124,8 +126,8 @@
            PERFORM 1000-OPEN-FILE
 
            IF WS-FS-OK
-              PERFORM VARYING WS-NBR-CYCLE FROM 1 BY 1
-                        UNTIL WS-NBR-CYCLE > WS-NBR-CYCLE
+              PERFORM VARYING WS-COUNT-CYCLE FROM 1 BY 1
+                        UNTIL WS-COUNT-CYCLE > WS-MAX-CYCLE
                            OR WS-ERROR-YES
 
                  PERFORM 2100-IBAN-FR
