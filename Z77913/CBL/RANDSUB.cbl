@@ -1,8 +1,8 @@
       *-----------------------
        IDENTIFICATION DIVISION.
       *-----------------------
-       PROGRAM-ID.    RANDSUB
-       AUTHOR.        Monsat Lilian
+       PROGRAM-ID.    RANDSUB.
+       AUTHOR.        Monsat Lilian.
       *--------------------
        ENVIRONMENT DIVISION.
       *--------------------
@@ -69,8 +69,8 @@
                  04 WS-DIFF-MINUTES   PIC 9(02).
       *-------------------------------------------
        01 WS-SEED           PIC 9(18).
-       01 WS-RANDOM-VAL     PIC 9(18) COMP.
-       01 WS-QUOTIENT       PIC 9(18) COMP.
+       01 WS-RANDOM-VAL     PIC 9(18) BINARY.
+       01 WS-QUOTIENT       PIC 9(18) BINARY.
        01 WS-VAL            PIC 9(02).
        LINKAGE SECTION.
       *
@@ -78,24 +78,19 @@
        01 LK-RAND               PIC A(04).
        01 LK-MAX                PIC 9(03).
        01 LK-RETURN             PIC 9(08).
+       01 LK-RC                 PIC S9(04) BINARY.
       *------------------
        PROCEDURE DIVISION USING LK-FULL-COUNTRY-CODE, LK-RAND,
-      -                                               LK-MAX, LK-RETURN.
+                                LK-MAX, LK-RETURN, LK-RC.
       *------------------
        0000-MAIN.
-      *    Getting current-date 'MMSSDD'
-      *    INIT FLAG used to generate the seed only once
-      *    Instead of current-date, use ACCEPT MVS : (format: 'MMSSDD')
-      *    ACCEPT WS-TIME-NOW FROM TIME.
-           IF LK-RAND = "INIT"
-              MOVE FUNCTION CURRENT-DATE TO WS-CURRENT-DATE-21
-              STRING WS-TIME-MM DELIMITED BY SIZE
-                     WS-TIME-SS DELIMITED BY SIZE
-                     WS-TIME-HUND DELIMITED BY SIZE
-                     INTO WS-SEED
-              END-STRING
-              DISPLAY "SEED: " WS-SEED
+           MOVE 0 TO LK-RC
+           IF LK-MAX <= 0
+              MOVE 8 TO LK-RC
+              DISPLAY 'LK-MAX IS <= 0, LK-MAX= ' LK-MAX
+              GOBACK
            END-IF.
+           PERFORM 1000-SEED-INITIALIZATION.
            PERFORM 1000-NEXT-RAND.
       *    Between 1 and LK-MAX
            DIVIDE WS-RANDOM-VAL BY LK-MAX
@@ -115,6 +110,20 @@
                  MOVE WS-VAL TO LK-RETURN
            END-EVALUATE.
            GOBACK.
+       1000-SEED-INITIALIZATION.
+      *    Getting current-date 'MMSSDD'
+      *    INIT FLAG used to generate the seed only once
+      *    Instead of current-date, use ACCEPT MVS : (format: 'MMSSDD')
+      *    ACCEPT WS-TIME-NOW FROM TIME.
+           IF LK-RAND = "INIT"
+              MOVE FUNCTION CURRENT-DATE TO WS-CURRENT-DATE-21
+              STRING WS-TIME-MM DELIMITED BY SIZE
+                     WS-TIME-SS DELIMITED BY SIZE
+                     WS-TIME-HUND DELIMITED BY SIZE
+                     INTO WS-SEED
+              END-STRING
+              DISPLAY "SEED: " WS-SEED
+           END-IF.
       *    LCG Algorithm to generate a random number based on SEED
       *    Seed = (Seed * 1103515245 + 12345) MOD 2147483647
        1000-NEXT-RAND.

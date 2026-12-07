@@ -103,6 +103,7 @@
            05  WS-CHAR             PIC X(01).
            05  WS-NUM-VAL          PIC 9(02).
       *
+       01 WS-RC              PIC S9(04) BINARY VALUE 0.
        01 WS-RETURN          PIC 9(08) VALUE 0.
        01 WS-MAX             PIC 9(03) VALUE 3.
        01 WS-MAX-AGENCY      PIC 9(03) VALUE 99.
@@ -167,50 +168,58 @@
        2100-IBAN-FR.
            MOVE "FR" TO WS-CODE-ALPHA.
            CALL 'RANDSUB' USING BY CONTENT "FR", "INIT",
-                                BY REFERENCE WS-MAX, WS-RETURN
+                                BY REFERENCE WS-MAX, WS-RETURN, WS-RC
+           IF WS-RC = 8
+              PERFORM 9800-RANDSUB-ERROR
+              EXIT PARAGRAPH
+           END-IF
            MOVE WS-RETURN(4:5) TO WS-BANK-CODE
-           DISPLAY 'BANK CODE: ' WS-BANK-CODE.
+           DISPLAY 'BANK CODE: ' WS-BANK-CODE
       *
            PERFORM UNTIL WS-AGENCY-CODE IS NOT EQUAL TO ZERO
               CALL 'RANDSUB' USING BY CONTENT " ", "NEXT",
-                                   BY REFERENCE WS-MAX-AGENCY, WS-RETURN
+                         BY REFERENCE WS-MAX-AGENCY, WS-RETURN, WS-RC
+              IF WS-RC = 8
+                 PERFORM 9800-RANDSUB-ERROR
+                 EXIT PARAGRAPH
+              END-IF
               MOVE WS-RETURN(4:5) TO WS-AGENCY-CODE
-           END-PERFORM.
-           DISPLAY 'BANK AGENCY: ' WS-AGENCY-CODE.
-      *    Calling 11 times RANDSUB for the 11 digits in the account nbr
-           MOVE 11 TO WS-COUNT.
+           END-PERFORM
+           DISPLAY 'BANK AGENCY: ' WS-AGENCY-CODE
+      *    Calling 11 times RANDSUB for the 11 digits in account nbr
+           MOVE 11 TO WS-COUNT
            PERFORM UNTIL WS-COUNT <= 0
               CALL 'RANDSUB' USING BY CONTENT " ", "NEXT",
-                                BY REFERENCE WS-MAX-ACC-NBR, WS-RETURN
-              MOVE WS-RETURN(7:1) TO WS-BANK-ACCOUNT(WS-COUNT:1)
+                        BY REFERENCE WS-MAX-ACC-NBR, WS-RETURN, WS-RC
+              IF WS-RC = 8
+                 PERFORM 9800-RANDSUB-ERROR
+                 EXIT PARAGRAPH
+              END-IF
+              MOVE WS-RETURN(7:1)
+                TO WS-BANK-ACCOUNT(WS-COUNT:1)
               DISPLAY 'ACCOUNT NUMBER: ' WS-BANK-ACCOUNT
-           SUBTRACT 1 FROM WS-COUNT
-           END-PERFORM.
+              SUBTRACT 1 FROM WS-COUNT
+           END-PERFORM
       *    calculation of RIB KEY:
       *    97 - ((89 * BANK CODE / 15 * AGENCY CODE / 3 * ACC) MOD 97)
            COMPUTE WS-FULL-RIB = (89 * WS-BANK-CODE)
                                 + (15 * WS-AGENCY-CODE)
-                                + (3  * WS-BANK-ACCOUNT);
-      *
+                                + (3  * WS-BANK-ACCOUNT)
            DIVIDE WS-FULL-RIB BY 97
                GIVING    WS-QUOTIENT
-               REMAINDER WS-REM.
-      *
+               REMAINDER WS-REM
            COMPUTE WS-RIB-KEY = 97 - WS-REM
-      *
-           DISPLAY 'RIB-KEY: ' WS-RIB-KEY.
+           DISPLAY 'RIB-KEY: ' WS-RIB-KEY
       *    RESET of WS-REM
-           MOVE 0 TO WS-REM.
+           MOVE 0 TO WS-REM
       *    Country code conversion
-           MOVE 'F' TO WS-CHAR.
-           PERFORM 8000-CHAR-TO-NUM.
-           MOVE WS-NUM-VAL TO WS-CONVERTED-CODE(1).
-           MOVE 'R' TO WS-CHAR.
-           PERFORM 8000-CHAR-TO-NUM.
-           MOVE WS-NUM-VAL TO WS-CONVERTED-CODE(2).
-      *
-           DISPLAY 'CONVERTED CODE: ' WS-CODE-NUM.
-      *
+           MOVE 'F' TO WS-CHAR
+           PERFORM 8000-CHAR-TO-NUM
+           MOVE WS-NUM-VAL TO WS-CONVERTED-CODE(1)
+           MOVE 'R' TO WS-CHAR
+           PERFORM 8000-CHAR-TO-NUM
+           MOVE WS-NUM-VAL TO WS-CONVERTED-CODE(2)
+           DISPLAY 'CONVERTED CODE: ' WS-CODE-NUM
            STRING WS-BANK-CODE    DELIMITED BY SIZE
                   WS-AGENCY-CODE  DELIMITED BY SIZE
                   WS-BANK-ACCOUNT DELIMITED BY SIZE
@@ -218,15 +227,14 @@
                   WS-CODE-NUM     DELIMITED BY SIZE
                   INTO WS-FR-BBAN-STR
                   WITH POINTER WS-PTR
-           END-STRING.
-      *
+           END-STRING
            STRING '00' DELIMITED BY SIZE
                  INTO WS-FR-BBAN-STR
                  WITH POINTER WS-PTR
-           END-STRING.
-           DISPLAY 'BBAN STR: ' WS-FR-BBAN-STR.
+           END-STRING
+           DISPLAY 'BBAN STR: ' WS-FR-BBAN-STR
       *    IBAN KEY calculation
-           COMPUTE WS-LEN = FUNCTION LENGTH (WS-FR-BBAN-STR).
+           COMPUTE WS-LEN = FUNCTION LENGTH (WS-FR-BBAN-STR)
            PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > WS-LEN
                MOVE WS-FR-BBAN-STR(WS-I:1) TO WS-DIGIT
                COMPUTE WS-REM = WS-REM * 10 + WS-DIGIT
@@ -234,10 +242,9 @@
                     GIVING WS-QUOTIENT
                     REMAINDER WS-REM
                DISPLAY 'REM: ' WS-REM
-           END-PERFORM.
-      *
-           COMPUTE WS-IBAN-KEY = 98 - WS-REM.
-           DISPLAY 'IBAN KEY: ' WS-IBAN-KEY.
+           END-PERFORM
+           COMPUTE WS-IBAN-KEY = 98 - WS-REM
+           DISPLAY 'IBAN KEY: ' WS-IBAN-KEY
            STRING WS-CODE-ALPHA   DELIMITED BY SIZE
                   WS-IBAN-KEY     DELIMITED BY SIZE
                   WS-BANK-CODE    DELIMITED BY SIZE
@@ -245,7 +252,7 @@
                   WS-BANK-ACCOUNT DELIMITED BY SIZE
                   WS-RIB-KEY      DELIMITED BY SIZE
                   INTO WS-FINAL-IBAN
-           END-STRING.
+           END-STRING
            DISPLAY 'FINAL IBAN: ' WS-FINAL-IBAN.
       *
        2200-IBAN-DE.
@@ -259,45 +266,50 @@
            MOVE 0 TO WS-RETURN.
            INITIALIZE WS-CONVERSION.
            MOVE "DE" TO WS-CODE-ALPHA.
-                 CALL 'RANDSUB' USING BY CONTENT "DE", "NEXT",
-                                      BY REFERENCE WS-MAX, WS-RETURN
-                 MOVE WS-RETURN(1:8) TO WS-DE-BLZ
-           DISPLAY 'BANK CODE: ' WS-DE-BLZ.
+           CALL 'RANDSUB' USING BY CONTENT "DE", "NEXT",
+                                BY REFERENCE WS-MAX, WS-RETURN, WS-RC
+           IF WS-RC = 8
+              PERFORM 9800-RANDSUB-ERROR
+              EXIT PARAGRAPH
+           END-IF
+           MOVE WS-RETURN(1:8) TO WS-DE-BLZ
+           DISPLAY 'BANK CODE: ' WS-DE-BLZ
       *    Calling 10 times RANDSUB for the 10 digits in the account nbr
-           MOVE 10 TO WS-COUNT.
+           MOVE 10 TO WS-COUNT
            PERFORM UNTIL WS-COUNT <= 0
               CALL 'RANDSUB' USING BY CONTENT " ", "NEXT",
-                                BY REFERENCE WS-MAX-ACC-NBR, WS-RETURN
+                        BY REFERENCE WS-MAX-ACC-NBR, WS-RETURN, WS-RC
+              IF WS-RC = 8
+                 PERFORM 9800-RANDSUB-ERROR
+                 EXIT PARAGRAPH
+              END-IF
               MOVE WS-RETURN(7:1) TO WS-DE-ACCOUNT (WS-COUNT:1)
               DISPLAY 'ACCOUNT NUMBER: ' WS-DE-ACCOUNT
-           SUBTRACT 1 FROM WS-COUNT
-           END-PERFORM.
+              SUBTRACT 1 FROM WS-COUNT
+           END-PERFORM
       *    RESET of WS-REM
-           MOVE 0 TO WS-REM.
+           MOVE 0 TO WS-REM
       *    Country code conversion
-           MOVE 'D' TO WS-CHAR.
-           PERFORM 8000-CHAR-TO-NUM.
-           MOVE WS-NUM-VAL TO WS-CONVERTED-CODE(1).
-           MOVE 'E' TO WS-CHAR.
-           PERFORM 8000-CHAR-TO-NUM.
-           MOVE WS-NUM-VAL TO WS-CONVERTED-CODE(2).
-      *
-           DISPLAY 'CONVERTED CODE: ' WS-CODE-NUM.
-      *
+           MOVE 'D' TO WS-CHAR
+           PERFORM 8000-CHAR-TO-NUM
+           MOVE WS-NUM-VAL TO WS-CONVERTED-CODE(1)
+           MOVE 'E' TO WS-CHAR
+           PERFORM 8000-CHAR-TO-NUM
+           MOVE WS-NUM-VAL TO WS-CONVERTED-CODE(2)
+           DISPLAY 'CONVERTED CODE: ' WS-CODE-NUM
            STRING WS-DE-BLZ       DELIMITED BY SIZE
                   WS-DE-ACCOUNT   DELIMITED BY SIZE
                   WS-CODE-NUM     DELIMITED BY SIZE
                   INTO WS-DE-BBAN-STR
                   WITH POINTER WS-PTR
-           END-STRING.
-      *
+           END-STRING
            STRING '00' DELIMITED BY SIZE
                  INTO WS-DE-BBAN-STR
                  WITH POINTER WS-PTR
-           END-STRING.
-           DISPLAY 'BBAN STR: ' WS-DE-BBAN-STR.
+           END-STRING
+           DISPLAY 'BBAN STR: ' WS-DE-BBAN-STR
       *    IBAN KEY calculation
-           COMPUTE WS-LEN = FUNCTION LENGTH (WS-DE-BBAN-STR).
+           COMPUTE WS-LEN = FUNCTION LENGTH (WS-DE-BBAN-STR)
            PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > WS-LEN
                MOVE WS-DE-BBAN-STR(WS-I:1) TO WS-DIGIT
                COMPUTE WS-REM = WS-REM * 10 + WS-DIGIT
@@ -305,18 +317,17 @@
                     GIVING WS-QUOTIENT
                     REMAINDER WS-REM
                DISPLAY 'REM: ' WS-REM
-           END-PERFORM.
-      *
-           COMPUTE WS-IBAN-KEY = 98 - WS-REM.
-           DISPLAY 'IBAN KEY: ' WS-IBAN-KEY.
+           END-PERFORM
+           COMPUTE WS-IBAN-KEY = 98 - WS-REM
+           DISPLAY 'IBAN KEY: ' WS-IBAN-KEY
            STRING WS-CODE-ALPHA   DELIMITED BY SIZE
                   WS-IBAN-KEY     DELIMITED BY SIZE
                   WS-DE-BLZ       DELIMITED BY SIZE
                   WS-DE-ACCOUNT   DELIMITED BY SIZE
                   INTO WS-DE-FINAL-IBAN
-           END-STRING.
+           END-STRING
            DISPLAY 'FINAL IBAN: ' WS-DE-FINAL-IBAN.
-
+      *
        2300-IBAN-LU.
            DISPLAY '--------------------------------------------------'
       *    Reset WS value used in the previous paragraph
@@ -328,45 +339,50 @@
            MOVE 0 TO WS-RETURN.
            INITIALIZE WS-CONVERSION.
            MOVE "LU" TO WS-CODE-ALPHA.
-                 CALL 'RANDSUB' USING BY CONTENT "LU", "NEXT",
-                                      BY REFERENCE WS-MAX, WS-RETURN.
-                 MOVE WS-RETURN(6:3) TO WS-LU-BANK.
-           DISPLAY 'BANK CODE: ' WS-LU-BANK.
+           CALL 'RANDSUB' USING BY CONTENT "LU", "NEXT",
+                                BY REFERENCE WS-MAX, WS-RETURN, WS-RC
+           IF WS-RC = 8
+              PERFORM 9800-RANDSUB-ERROR
+              EXIT PARAGRAPH
+           END-IF
+           MOVE WS-RETURN(6:3) TO WS-LU-BANK
+           DISPLAY 'BANK CODE: ' WS-LU-BANK
       *    Calling 13 times RANDSUB for the 13 digits in the account nbr
-           MOVE 13 TO WS-COUNT.
+           MOVE 13 TO WS-COUNT
            PERFORM UNTIL WS-COUNT <= 0
               CALL 'RANDSUB' USING BY CONTENT " ", "NEXT",
-                                BY REFERENCE WS-MAX-ACC-NBR, WS-RETURN
+                        BY REFERENCE WS-MAX-ACC-NBR, WS-RETURN, WS-RC
+              IF WS-RC = 8
+                 PERFORM 9800-RANDSUB-ERROR
+                 EXIT PARAGRAPH
+              END-IF
               MOVE WS-RETURN(7:1) TO WS-LU-ACCOUNT (WS-COUNT:1)
               DISPLAY 'ACCOUNT NUMBER: ' WS-LU-ACCOUNT
-           SUBTRACT 1 FROM WS-COUNT
-           END-PERFORM.
+              SUBTRACT 1 FROM WS-COUNT
+           END-PERFORM
       *    RESET of WS-REM
-           MOVE 0 TO WS-REM.
+           MOVE 0 TO WS-REM
       *    Country code conversion
-           MOVE 'L' TO WS-CHAR.
-           PERFORM 8000-CHAR-TO-NUM.
-           MOVE WS-NUM-VAL TO WS-CONVERTED-CODE(1).
-           MOVE 'U' TO WS-CHAR.
-           PERFORM 8000-CHAR-TO-NUM.
-           MOVE WS-NUM-VAL TO WS-CONVERTED-CODE(2).
-      *
-           DISPLAY 'CONVERTED CODE: ' WS-CODE-NUM.
-      *
+           MOVE 'L' TO WS-CHAR
+           PERFORM 8000-CHAR-TO-NUM
+           MOVE WS-NUM-VAL TO WS-CONVERTED-CODE(1)
+           MOVE 'U' TO WS-CHAR
+           PERFORM 8000-CHAR-TO-NUM
+           MOVE WS-NUM-VAL TO WS-CONVERTED-CODE(2)
+           DISPLAY 'CONVERTED CODE: ' WS-CODE-NUM
            STRING WS-LU-BANK      DELIMITED BY SIZE
                   WS-LU-ACCOUNT   DELIMITED BY SIZE
                   WS-CODE-NUM     DELIMITED BY SIZE
                   INTO WS-LU-BBAN-STR
                   WITH POINTER WS-PTR
-           END-STRING.
-      *
+           END-STRING
            STRING '00' DELIMITED BY SIZE
                  INTO WS-LU-BBAN-STR
                  WITH POINTER WS-PTR
-           END-STRING.
-           DISPLAY 'BBAN STR: ' WS-LU-BBAN-STR.
+           END-STRING
+           DISPLAY 'BBAN STR: ' WS-LU-BBAN-STR
       *    IBAN KEY calculation
-           COMPUTE WS-LEN = FUNCTION LENGTH (WS-LU-BBAN-STR).
+           COMPUTE WS-LEN = FUNCTION LENGTH (WS-LU-BBAN-STR)
            PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > WS-LEN
                MOVE WS-LU-BBAN-STR(WS-I:1) TO WS-DIGIT
                COMPUTE WS-REM = WS-REM * 10 + WS-DIGIT
@@ -374,17 +390,17 @@
                     GIVING WS-QUOTIENT
                     REMAINDER WS-REM
                DISPLAY 'REM: ' WS-REM
-           END-PERFORM.
-      *
-           COMPUTE WS-IBAN-KEY = 98 - WS-REM.
-           DISPLAY 'IBAN KEY: ' WS-IBAN-KEY.
+           END-PERFORM
+           COMPUTE WS-IBAN-KEY = 98 - WS-REM
+           DISPLAY 'IBAN KEY: ' WS-IBAN-KEY
            STRING WS-CODE-ALPHA   DELIMITED BY SIZE
                   WS-IBAN-KEY     DELIMITED BY SIZE
                   WS-LU-BANK      DELIMITED BY SIZE
                   WS-LU-ACCOUNT   DELIMITED BY SIZE
                   INTO WS-LU-FINAL-IBAN
-           END-STRING.
+           END-STRING
            DISPLAY 'FINAL IBAN: ' WS-LU-FINAL-IBAN.
+      *
        2400-IBAN-BE.
            DISPLAY '--------------------------------------------------'
       *    Reset WS value used in the previous paragraph
@@ -396,44 +412,49 @@
            MOVE 0 TO WS-RETURN.
            INITIALIZE WS-CONVERSION.
            MOVE "BE" TO WS-CODE-ALPHA.
-              CALL 'RANDSUB' USING BY CONTENT "BE", "NEXT",
-                                   BY REFERENCE WS-MAX, WS-RETURN.
-           MOVE WS-RETURN(6:3) TO WS-BE-BANK.
-           DISPLAY 'BANK CODE: ' WS-BE-BANK.
+           CALL 'RANDSUB' USING BY CONTENT "BE", "NEXT",
+                                BY REFERENCE WS-MAX, WS-RETURN, WS-RC
+           IF WS-RC = 8
+              PERFORM 9800-RANDSUB-ERROR
+              EXIT PARAGRAPH
+           END-IF
+           MOVE WS-RETURN(6:3) TO WS-BE-BANK
+           DISPLAY 'BANK CODE: ' WS-BE-BANK
       *    Calling 7 times RANDSUB for the 7 digits in the account nbr
-           MOVE 7 TO WS-COUNT.
+           MOVE 7 TO WS-COUNT
            PERFORM UNTIL WS-COUNT <= 0
               CALL 'RANDSUB' USING BY CONTENT " ", "NEXT",
-                                BY REFERENCE WS-MAX-ACC-NBR, WS-RETURN
+                        BY REFERENCE WS-MAX-ACC-NBR, WS-RETURN, WS-RC
+              IF WS-RC = 8
+                 PERFORM 9800-RANDSUB-ERROR
+                 EXIT PARAGRAPH
+              END-IF
               MOVE WS-RETURN(7:1) TO WS-BE-ACCOUNT (WS-COUNT:1)
               DISPLAY 'ACCOUNT NUMBER: ' WS-BE-ACCOUNT
-           SUBTRACT 1 FROM WS-COUNT
-           END-PERFORM.
+              SUBTRACT 1 FROM WS-COUNT
+           END-PERFORM
       *    RESET of WS-REM
-           MOVE 0 TO WS-REM.
+           MOVE 0 TO WS-REM
       *    Country code conversion
-           MOVE 'B' TO WS-CHAR.
-           PERFORM 8000-CHAR-TO-NUM.
-           MOVE WS-NUM-VAL TO WS-CONVERTED-CODE(1).
-           MOVE 'E' TO WS-CHAR.
-           PERFORM 8000-CHAR-TO-NUM.
-           MOVE WS-NUM-VAL TO WS-CONVERTED-CODE(2).
-           DISPLAY 'CONVERTED CODE: ' WS-CODE-NUM.
-      *
+           MOVE 'B' TO WS-CHAR
+           PERFORM 8000-CHAR-TO-NUM
+           MOVE WS-NUM-VAL TO WS-CONVERTED-CODE(1)
+           MOVE 'E' TO WS-CHAR
+           PERFORM 8000-CHAR-TO-NUM
+           MOVE WS-NUM-VAL TO WS-CONVERTED-CODE(2)
+           DISPLAY 'CONVERTED CODE: ' WS-CODE-NUM
            STRING WS-BE-BANK DELIMITED BY SIZE
                   WS-BE-ACCOUNT DELIMITED BY SIZE
                   INTO WS-BE-BASE-10
-           END-STRING.
-      *
+           END-STRING
            DIVIDE WS-BE-BASE-10 BY 97
                GIVING WS-QUOTIENT
                REMAINDER WS-BE-KEY
-           MOVE 0 TO WS-QUOTIENT.
+           MOVE 0 TO WS-QUOTIENT
            IF WS-BE-KEY = ZERO
                MOVE 97 TO WS-BE-KEY
-           END-IF.
-           DISPLAY 'BBAN KEY: ' WS-BE-KEY.
-      *
+           END-IF
+           DISPLAY 'BBAN KEY: ' WS-BE-KEY
            STRING WS-BE-BANK      DELIMITED BY SIZE
                   WS-BE-ACCOUNT   DELIMITED BY SIZE
                   WS-BE-KEY       DELIMITED BY SIZE
@@ -441,11 +462,10 @@
                   '00'            DELIMITED BY SIZE
                   INTO WS-BE-BBAN-STR
                   WITH POINTER WS-PTR
-           END-STRING.
-      *
-           DISPLAY 'BBAN STR: ' WS-BE-BBAN-STR.
+           END-STRING
+           DISPLAY 'BBAN STR: ' WS-BE-BBAN-STR
       *    IBAN KEY calculation
-           COMPUTE WS-LEN = FUNCTION LENGTH (WS-BE-BBAN-STR).
+           COMPUTE WS-LEN = FUNCTION LENGTH (WS-BE-BBAN-STR)
            PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > WS-LEN
                MOVE WS-BE-BBAN-STR(WS-I:1) TO WS-DIGIT
                COMPUTE WS-REM = WS-REM * 10 + WS-DIGIT
@@ -453,17 +473,16 @@
                     GIVING WS-QUOTIENT
                     REMAINDER WS-REM
                DISPLAY 'REM: ' WS-REM
-           END-PERFORM.
-      *
-           COMPUTE WS-IBAN-KEY = 98 - WS-REM.
-           DISPLAY 'IBAN KEY: ' WS-IBAN-KEY.
+           END-PERFORM
+           COMPUTE WS-IBAN-KEY = 98 - WS-REM
+           DISPLAY 'IBAN KEY: ' WS-IBAN-KEY
            STRING WS-CODE-ALPHA   DELIMITED BY SIZE
                   WS-IBAN-KEY     DELIMITED BY SIZE
                   WS-BE-BANK      DELIMITED BY SIZE
                   WS-BE-ACCOUNT   DELIMITED BY SIZE
                   WS-BE-KEY       DELIMITED BY SIZE
                   INTO WS-BE-FINAL-IBAN
-           END-STRING.
+           END-STRING
            DISPLAY 'FINAL IBAN: ' WS-BE-FINAL-IBAN.
       *
        8000-CHAR-TO-NUM.
@@ -486,10 +505,17 @@
            END-EVALUATE.
       *
        9000-WRITE-RECORD.
-           WRITE REC-IBAN
-           IF NOT WS-FS-OK
-              PERFORM 9900-WRITE-ERROR
+           IF WS-ERROR-NO
+              WRITE REC-IBAN
+              IF NOT WS-FS-OK
+                 PERFORM 9900-WRITE-ERROR
+              END-IF
            END-IF.
+      *
+       9800-RANDSUB-ERROR.
+           DISPLAY 'RANDSUB ERROR, WS-RC: ' WS-RC.
+           MOVE 8 TO RETURN-CODE.
+           SET WS-ERROR-YES TO TRUE.
       *
        9900-WRITE-ERROR.
            DISPLAY 'WRITE ERROR: ' WS-FILE-STATUS.

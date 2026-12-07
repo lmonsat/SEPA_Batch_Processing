@@ -1,8 +1,8 @@
       *-----------------------
        IDENTIFICATION DIVISION.
       *-----------------------
-       PROGRAM-ID.    GENACCT
-       AUTHOR.        Monsat Lilian
+       PROGRAM-ID.    GENACCT.
+       AUTHOR.        Monsat Lilian.
       *--------------------
        ENVIRONMENT DIVISION.
       *--------------------
@@ -53,11 +53,15 @@
        01  WS-ACCOUNT.
          05 WS-ACC-IBAN             PIC X(34).
          05 WS-ACC-CLIENT-ID        PIC X(10).
-         05 WS-ACC-CURRENCY         PIC X(03).
+         05 WS-ID-COUNT             PIC 9(07) VALUE 0.
+         05 WS-ACC-CURRENCY         PIC X(03) VALUE "EUR".
          05 WS-ACC-BALANCE          PIC S9(11)V99 COMP-3.
          05 WS-ACC-STATUS           PIC X(01).
          05 WS-ACC-LAST-DATE        PIC X(10).
 
+       01  WS-RAND.
+         05 WS-RAND-RETURN         PIC 9(08).
+         05 WS-RAND-MAX            PIC 9(01).
       *------------------
        PROCEDURE DIVISION.
       *------------------
@@ -71,6 +75,21 @@
            IF WS-IBAN-FS-OK AND WS-ACCT-FS-OK
               PERFORM 8000-READ-IBAN
            END-IF
+
+           IF WS-IBAN-FS-OK AND WS-ACCT-FS-OK
+              ADD 1 TO WS-ID-COUNT
+              STRING "CLI"       DELIMITED BY SIZE
+                     WS-ID-COUNT DELIMITED BY SIZE
+                     INTO WS-ACC-CLIENT-ID
+              END-STRING
+              MOVE WS-ACC-CLIENT-ID TO ACC-CLIENT-ID IN REC-ACCOUNT
+           END-IF.
+
+           IF WS-IBAN-FS-OK AND WS-ACCT-FS-OK
+           MOVE 8 TO WS-RAND-MAX
+           CALL 'RANDSUB' USING BY CONTENT " ", "NEXT",
+                                BY REFERENCE WS-RAND-MAX, WS-RAND-RETURN
+           END-IF.
 
            IF WS-IBAN-FS-OK AND WS-ACCT-FS-OK
               PERFORM 8100-WRITE-ACCT
