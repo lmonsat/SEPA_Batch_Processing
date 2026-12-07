@@ -13,7 +13,7 @@ The pipeline uses a hybrid storage model reflecting enterprise mainframe banking
 | **`TB_CLIENT`** | **DB2 Table** | Primary Key: `CLIENT_ID` | Relational customer master (identity, country, KYC compliance status). |
 | **`ACCOUNT`** | **VSAM KSDS** | Primary Key: `IBAN` | Operational account master (`CLIENT_ID`, currency, `COMP-3` balance, status) for direct random-access updates. |
 | **`TRANSACTIONS`** | **Sequential (`PS`)** | `RECFM=FB` | Daily incoming batch of inter-account SEPA credit transfers and edge cases. |
-| **`LISTIBAN`** | **Sequential (`PS`)** | `RECFM=FB` | Reference list of generated IBANs consumed by the REXX transaction generator. |
+| **`IBANLIST`** | **Sequential (`PS`)** | `RECFM=FB` | Reference list of generated IBANs consumed by the REXX transaction generator. |
 | **`TB_MVT_SEPA`** | **DB2 Table** | PK: `TX_ID` / `BATCH_ID` | Persistent audit trail logging settled transactions and ISO 20022 reject codes (`AC01`, `AM04`, `RR04`). |
 
 ---
@@ -26,7 +26,7 @@ The pipeline uses a hybrid storage model reflecting enterprise mainframe banking
    - **DB2 Setup:** Creates `TB_CLIENT` and `TB_MVT_SEPA` tables via DDL, generates COBOL host variable copybooks via `DCLGEN`, and bulk-loads initial customer records using the DB2 `LOAD` utility.
    - **VSAM Setup:** Sorts initial account records by IBAN via `DFSORT`, defines the `ACCOUNT` **VSAM KSDS** cluster (`DEFINE CLUSTER`), and populates it using `IDCAMS REPRO`.
 3. **SEPA Transaction Generation (`REXX`)**
-   - Reads `LISTIBAN` to produce realistic batches of SEPA credit transfers, including nominal transfers, unknown IBANs, insufficient funds, and blocked KYC accounts formatted as fixed-width records.
+   - Reads `IBANLIST` to produce realistic batches of SEPA credit transfers, including nominal transfers, unknown IBANs, insufficient funds, and blocked KYC accounts formatted as fixed-width records.
 4. **Batch Clearing & Reconciliation (`COBOL` + `VSAM` + `Embedded SQL`)**
    - Reads incoming `TRANSACTIONS` sequentially while performing random-access lookups (`READ` / `REWRITE`) against the `ACCOUNT` KSDS and compliance checks (`SELECT`) against `TB_CLIENT`.
    - Logs every processed or rejected transfer into `TB_MVT_SEPA` with periodic `EXEC SQL COMMIT` checkpoints and standard `FILE STATUS` / `SQLCA` (`SQLCODE`) error handling.
