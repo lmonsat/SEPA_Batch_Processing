@@ -19,8 +19,8 @@ members.2 = "CBL"  "GENIBAN"  ".cbl"
 members.3 = "CBL"  "RANDSUB"  ".cbl"
 members.4 = "CBL"  "RANDSUB2" ".cbl"
 members.5 = "JCL"  "DELTRX"   ".jcl"
-members.6 = "JCL"  "IBANJCL"  ".jcl"
-members.7 = "JCL"  "REXXJCL"  ".jcl"
+members.6 = "JCL"  "COMPJCL"  ".jcl"
+members.7 = "JCL"  "EXECJCL"  ".jcl"
 members.8 = "REXX" "GENSEPA"  ".rexx"
 
 exit_code = 0
