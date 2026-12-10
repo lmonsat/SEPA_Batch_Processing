@@ -68,7 +68,7 @@
                  04 WS-DIFF-HOURS     PIC 9(02).
                  04 WS-DIFF-MINUTES   PIC 9(02).
       *-------------------------------------------
-       01 WS-SEED           PIC 9(18).
+       01 WS-SEED           PIC 9(18) VALUE 123456789.
        01 WS-RANDOM-VAL     PIC 9(18) BINARY.
        01 WS-QUOTIENT       PIC 9(18) BINARY.
        01 WS-VAL            PIC 9(02).
@@ -96,6 +96,8 @@
            DIVIDE WS-RANDOM-VAL BY LK-MAX
                   GIVING WS-QUOTIENT
                   REMAINDER WS-VAL.
+      *    Array in COBOL are starting at 1 instead of 0,
+      *    This can avoid getting 0 as a first value and getting nothing
            ADD 1 TO WS-VAL.
            EVALUATE LK-FULL-COUNTRY-CODE
               WHEN "FR"
