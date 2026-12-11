@@ -59,18 +59,19 @@
                  04 WS-MM             PIC 9(02).
                  04 WS-DD             PIC 9(02).
               03 WS-TIME.
-                 04 WS-TIME-HH        PIC 9(02).
-                 04 WS-TIME-MM        PIC 9(02).
-                 04 WS-TIME-SS        PIC 9(02).
-                 04 WS-TIME-HUND      PIC 9(02).
+                 04  WS-TIME-HH        PIC 9(02).
+                 04  WS-TIME-SUB.
+                     05  WS-TIME-MM    PIC 9(02).
+                     05  WS-TIME-SS    PIC 9(02).
+                     05  WS-TIME-HUND  PIC 9(02).
               03 WS-DIFF-FROM-GMT.
                  04 WS-DIFF-SIGN      PIC X(01).
                  04 WS-DIFF-HOURS     PIC 9(02).
                  04 WS-DIFF-MINUTES   PIC 9(02).
       *-------------------------------------------
-       01 WS-SEED           PIC 9(18) VALUE 123456789.
-       01 WS-RANDOM-VAL     PIC 9(18) BINARY.
-       01 WS-QUOTIENT       PIC 9(18) BINARY.
+       01 WS-SEED           PIC 9(18) COMP-5 VALUE 123456789.
+       01 WS-RANDOM-VAL     PIC 9(18) COMP-5.
+       01 WS-QUOTIENT       PIC 9(18) COMP-5.
        01 WS-VAL            PIC 9(02).
        LINKAGE SECTION.
       *
@@ -119,12 +120,10 @@
       *    ACCEPT WS-TIME-NOW FROM TIME.
            IF LK-RAND = "INIT"
               MOVE FUNCTION CURRENT-DATE TO WS-CURRENT-DATE-21
-              STRING WS-TIME-MM DELIMITED BY SIZE
-                     WS-TIME-SS DELIMITED BY SIZE
-                     WS-TIME-HUND DELIMITED BY SIZE
-                     INTO WS-SEED
-              END-STRING
-              DISPLAY "SEED: " WS-SEED
+              MOVE WS-TIME-SUB TO WS-SEED
+              IF WS-SEED = ZERO
+                 MOVE 123456789 TO WS-SEED
+              END-IF
            END-IF.
       *    LCG Algorithm to generate a random number based on SEED
       *    Seed = (Seed * 1103515245 + 12345) MOD 2147483647
