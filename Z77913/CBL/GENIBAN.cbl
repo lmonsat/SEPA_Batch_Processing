@@ -109,7 +109,7 @@
        01 WS-MAX-AGENCY      PIC 9(03) VALUE 99.
        01 WS-MAX-ACC-NBR     PIC 9(01) VALUE 9.
        01 WS-COUNT           PIC 9(02).
-       01 WS-COUNT-CYCLE     PIC 9(02) VALUE 0.
+       01 WS-COUNT-CYCLE     PIC 9(02) VALUE 1.
       *
        01  WS-ERROR-SW                 PIC X(01) VALUE 'N'.
            88 WS-ERROR-NO                        VALUE 'N'.
@@ -164,11 +164,23 @@
               DISPLAY 'OPEN FILE ERROR: ' WS-FILE-STATUS
               GOBACK
            END-IF.
+           MOVE SPACES TO REC-IBAN.
       *
        2100-IBAN-FR.
+           INITIALIZE WS-BANK.
+           INITIALIZE WS-COUNTRY-CODE.
+           INITIALIZE WS-CALCULATION.
+           INITIALIZE WS-CONVERSION.
+           MOVE 1 TO WS-PTR IN WS-CALCULATION.
+           MOVE 0 TO WS-RETURN.
            MOVE "FR" TO WS-CODE-ALPHA.
-           CALL 'RANDSUB' USING BY CONTENT "FR", "INIT",
-                                BY REFERENCE WS-MAX, WS-RETURN, WS-RC
+           IF WS-COUNT-CYCLE = 1
+              CALL 'RANDSUB' USING BY CONTENT "FR", "INIT",
+                                   BY REFERENCE WS-MAX, WS-RETURN, WS-RC
+           ELSE
+              CALL 'RANDSUB' USING BY CONTENT "FR", "NEXT",
+                                   BY REFERENCE WS-MAX, WS-RETURN, WS-RC
+           END-IF.
            IF WS-RC = 8
               PERFORM 9800-RANDSUB-ERROR
               EXIT PARAGRAPH
@@ -521,4 +533,5 @@
            DISPLAY 'WRITE ERROR: ' WS-FILE-STATUS.
            MOVE 16 TO RETURN-CODE.
            SET WS-ERROR-YES TO TRUE.
+
       *

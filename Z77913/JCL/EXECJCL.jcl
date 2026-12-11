@@ -33,6 +33,24 @@
 //SYSUDUMP     DD DUMMY
 //***********************************************/
 //*
+//* Formatting the display using DFSORT /
+//*
+//***********************************************/
+//VIEWACCT EXEC PGM=SORT
+//SYSOUT   DD DUMMY
+//SORTIN   DD DSN=&SYSUID..ACCOUNT(ACCTLIST),DISP=SHR
+//SORTOUT  DD SYSOUT=*
+//SYSIN    DD *
+  OPTION COPY
+  OUTREC FIELDS=(1,34,C'|',
+                 35,10,C'|',
+                 45,3,C'|',
+                 48,7,PD,EDIT=(SIIIIIIIIIII.TT),SIGNS=(+,-),C'|',
+                 55,1,C'|',
+                 56,12)
+/*
+//***********************************************/
+//*
 //* Delete the TRX file if already created
 //* And set the CC=0 to avoid getting cc=0008,
 //* If TRX has not been created

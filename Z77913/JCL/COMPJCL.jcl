@@ -23,12 +23,12 @@
 //***************************************************/
 //* Compiling sub-program RANDSUB2 needed for GENACCT
 //***************************************************/
-//STEP3  EXEC IGYWCL
-//COBOL.SYSIN  DD DSN=&SYSUID..CBL(RANDSUB2),DISP=SHR
-//LKED.SYSLMOD DD DSN=&SYSUID..LOAD(RANDSUB2),DISP=SHR
-//***************************************************/
-//*
-//***************************************************/
+//*STEP3  EXEC IGYWCL
+//*COBOL.SYSIN  DD DSN=&SYSUID..CBL(RANDSUB2),DISP=SHR
+//*LKED.SYSLMOD DD DSN=&SYSUID..LOAD(RANDSUB2),DISP=SHR
+//****************************************************/
+//**
+//****************************************************/
 //STEP4  EXEC IGYWCL
 //*
 //* Path of COBOL PGM */

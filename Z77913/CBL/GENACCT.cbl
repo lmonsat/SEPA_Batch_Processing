@@ -37,12 +37,26 @@
           05 ACC-CURRENCY         PIC X(03).
           05 ACC-BALANCE          PIC S9(11)V99 COMP-3.
           05 ACC-STATUS           PIC X(01).
-          05 ACC-LAST-DATE        PIC X(10).
-          05 FILLER               PIC X(54).
+          05 ACC-LAST-DATE        PIC X(12).
+          05 FILLER               PIC X(52).
 
        WORKING-STORAGE SECTION.
       *
        01 WS-RC              PIC S9(04) BINARY VALUE 0.
+       01  WS-ERROR-SW                 PIC X(01) VALUE 'N'.
+           88 WS-ERROR-NO                        VALUE 'N'.
+           88 WS-ERROR-YES                       VALUE 'Y'.
+      *--------------------------------------------------
+      * How many IBANs read in the IBANLIST file.
+       01 WS-MAX-IBAN                 PIC 9(03) VALUE 100.
+       01 WS-IBAN-INDEX               PIC 9(03) BINARY.
+      *--------------------------------------------------
+       01 WS-DATE-TIME-12.
+          05 WS-YYYY           PIC 9(04).
+          05 WS-MM             PIC 9(02).
+          05 WS-DD             PIC 9(02).
+          05 WS-HH             PIC 9(02).
+          05 WS-MM             PIC 9(02).
       *
        01  WS-IBAN-FILE-STATUS       PIC X(02).
          88 WS-IBAN-FS-OK            VALUE '00'.
@@ -77,7 +91,9 @@
            END-IF.
            IF WS-IBAN-FS-OK AND WS-ACCT-FS-OK
       *          100 = 100 ACCT for 100 IBANs previously generated
-                 PERFORM 100 TIMES
+                 PERFORM VARYING WS-IBAN-INDEX FROM 1 BY 1
+                         UNTIL WS-IBAN-INDEX >= WS-MAX-IBAN
+                         OR WS-ERROR-YES
                        IF WS-IBAN-FS-OK AND WS-ACCT-FS-OK
                           PERFORM 8000-READ-IBAN
                        END-IF
@@ -96,6 +112,12 @@
                        MOVE 2300 TO WS-RAND-MAX
                        CALL 'RANDSUB2' USING BY CONTENT "NEXT",
                          BY REFERENCE WS-RAND-MAX, WS-ACC-RETURN, WS-RC
+                         IF WS-RC = 8
+                             PERFORM 9800-RANDSUB-ERROR
+                             SET WS-ERROR-YES TO TRUE
+                             MOVE 8 TO RETURN-CODE
+                             EXIT PERFORM
+                         END-IF
                        MOVE WS-ACC-RETURN TO WS-ACC-BALANCE
                        MOVE WS-ACC-CURRENCY TO ACC-CURRENCY
                                             IN REC-ACCOUNT
@@ -105,13 +127,41 @@
                        MOVE 100 TO WS-STD-MAX
                        MOVE 0 TO WS-RAND-RETURN
                        CALL 'RANDSUB' USING BY CONTENT " ", "NEXT",
-                        BY REFERENCE WS-RAND-MAX, WS-RAND-RETURN, WS-RC
+                        BY REFERENCE WS-STD-MAX, WS-RAND-RETURN, WS-RC
+                         IF WS-RC = 8
+                             PERFORM 9800-RANDSUB-ERROR
+                             SET WS-ERROR-YES TO TRUE
+                             MOVE 8 TO RETURN-CODE
+                             EXIT PERFORM
+                         END-IF
                         DISPLAY 'RANDSUB: ' WS-RAND-RETURN
       *                 TODO:
       *                      IF NBR IS BETWEEN 0 TO 70 -> ACTVIE
-      *                      IF NBR IS BETWEEN 70 TO 90 -> FROZEN
-      *                      IF NBR IS BETWEEN 90 TO 100 -> CLOSED
-      *                 PERFORM 8200-DISPLAY
+      *                      IF NBR IS BETWEEN 71 TO 90 -> FROZEN
+      *                      IF NBR IS BETWEEN 91 TO 100 -> CLOSED
+                        EVALUATE WS-RAND-RETURN
+                           WHEN 0 THRU 70
+                             MOVE 'A' TO WS-ACC-STATUS
+                             MOVE WS-ACC-STATUS TO ACC-STATUS
+                                                IN REC-ACCOUNT
+                           WHEN 71 THRU 90
+                          MOVE 'F' TO WS-ACC-STATUS
+                             MOVE WS-ACC-STATUS TO ACC-STATUS
+                                                IN REC-ACCOUNT
+                           WHEN 91 THRU 100
+                             MOVE 'C' TO WS-ACC-STATUS
+                             MOVE WS-ACC-STATUS TO ACC-STATUS
+                                                IN REC-ACCOUNT
+                           WHEN OTHER
+                              DISPLAY 'RANDSUB ERROR'
+                              SET WS-ERROR-YES TO TRUE
+                              MOVE 16 TO RETURN-CODE
+                              EXIT PERFORM
+                        END-EVALUATE
+      *-----------------ACC-LAST-DATE
+                        MOVE FUNCTION CURRENT-DATE TO WS-DATE-TIME-12
+                        MOVE WS-DATE-TIME-12 TO ACC-LAST-DATE
+                        PERFORM 8200-DISPLAY
                        END-IF
 
                        IF WS-IBAN-FS-OK AND WS-ACCT-FS-OK
@@ -141,32 +191,37 @@
            READ IBAN-FILE
            IF WS-IBAN-FS-OK
               MOVE IBAN IN REC-IBAN TO WS-ACC-IBAN
+              MOVE WS-ACC-IBAN TO ACC-IBAN IN REC-ACCOUNT
            ELSE
               PERFORM 9900-IBAN-READ-ERROR
            END-IF.
 
        8100-WRITE-ACCT.
-           MOVE WS-ACC-IBAN TO ACC-IBAN IN REC-ACCOUNT
            WRITE REC-ACCOUNT
            IF NOT WS-ACCT-FS-OK
               PERFORM 9925-ACCT-WRITE-ERROR
            END-IF.
-      * 8200-DISPLAY.
-      *     DISPLAY 'IBAN: ' WS-ACC-IBAN.
-      *     DISPLAY 'ACC-CLIENT-ID: ' WS-ACC-CLIENT-ID.
-      *     DISPLAY 'ACC-CURRENCY: ' WS-ACC-CURRENCY.
-      *     DISPLAY 'ACC-BALANCE: ' WS-ACC-BALANCE.
-      *     DISPLAY 'ACC-STATUS: ' WS-ACC-STATUS.
-      *     DISPLAY 'ACC-LAST-DATE: ' WS-ACC-LAST-DATE.
-
+       8200-DISPLAY.
+           DISPLAY 'IBAN: ' WS-ACC-IBAN.
+           DISPLAY 'ACC-CLIENT-ID: ' WS-ACC-CLIENT-ID.
+           DISPLAY 'ACC-CURRENCY: ' WS-ACC-CURRENCY.
+           DISPLAY 'ACC-BALANCE: ' WS-ACC-BALANCE.
+           DISPLAY 'ACC-STATUS: ' WS-ACC-STATUS.
+           DISPLAY 'ACC-LAST-DATE: ' WS-ACC-LAST-DATE.
+      *
+       9800-RANDSUB-ERROR.
+           DISPLAY 'RANDSUB ERROR, WS-RC: ' WS-RC.
+           MOVE 8 TO RETURN-CODE.
+           SET WS-ERROR-YES TO TRUE.
+      *
        9900-IBAN-READ-ERROR.
            DISPLAY 'READ ERROR: ' WS-IBAN-FILE-STATUS
            MOVE 16 TO RETURN-CODE.
-
+      *
        9925-ACCT-WRITE-ERROR.
            DISPLAY 'WRITE ERROR: ' WS-ACCT-FILE-STATUS
            MOVE 16 TO RETURN-CODE.
-
+      *
        9950-CLOSE-FILES.
            IF WS-IBAN-FS-OK
               CLOSE IBAN-FILE
