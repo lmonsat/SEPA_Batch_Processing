@@ -42,6 +42,8 @@
 
        WORKING-STORAGE SECTION.
       *
+       01 WS-RC              PIC S9(04) BINARY VALUE 0.
+      *
        01  WS-IBAN-FILE-STATUS       PIC X(02).
          88 WS-IBAN-FS-OK            VALUE '00'.
          88 WS-IBAN-FS-EOF           VALUE '10'.
@@ -60,42 +62,65 @@
          05 WS-ACC-LAST-DATE        PIC X(10).
 
        01  WS-RAND.
+         05 WS-ACC-RETURN          PIC S9(11)V99 COMP-3.
          05 WS-RAND-RETURN         PIC 9(08).
-         05 WS-RAND-MAX            PIC 9(01).
+         05 WS-RAND-MAX            PIC 9(04) VALUE 2300.
+         05 WS-STD-MAX             PIC 9(03) VALUE 100.
       *------------------
        PROCEDURE DIVISION.
       *------------------
       *
        0000-MAIN.
-           PERFORM 1000-OPEN-IBAN-FILE
+           PERFORM 1000-OPEN-IBAN-FILE.
            IF WS-IBAN-FS-OK
               PERFORM 1100-OPEN-ACCT-FILE
-           END-IF
-
-           IF WS-IBAN-FS-OK AND WS-ACCT-FS-OK
-              PERFORM 8000-READ-IBAN
-           END-IF
-
-           IF WS-IBAN-FS-OK AND WS-ACCT-FS-OK
-              ADD 1 TO WS-ID-COUNT
-              STRING "CLI"       DELIMITED BY SIZE
-                     WS-ID-COUNT DELIMITED BY SIZE
-                     INTO WS-ACC-CLIENT-ID
-              END-STRING
-              MOVE WS-ACC-CLIENT-ID TO ACC-CLIENT-ID IN REC-ACCOUNT
            END-IF.
-
            IF WS-IBAN-FS-OK AND WS-ACCT-FS-OK
-           MOVE 8 TO WS-RAND-MAX
-           CALL 'RANDSUB' USING BY CONTENT " ", "NEXT",
-                                BY REFERENCE WS-RAND-MAX, WS-RAND-RETURN
+      *          100 = 100 ACCT for 100 IBANs previously generated
+                 PERFORM 100 TIMES
+                       IF WS-IBAN-FS-OK AND WS-ACCT-FS-OK
+                          PERFORM 8000-READ-IBAN
+                       END-IF
+      *----------------CLIENT ID
+                       IF WS-IBAN-FS-OK AND WS-ACCT-FS-OK
+                          ADD 1 TO WS-ID-COUNT
+                          STRING "CLI"       DELIMITED BY SIZE
+                                 WS-ID-COUNT DELIMITED BY SIZE
+                                 INTO WS-ACC-CLIENT-ID
+                          END-STRING
+                          MOVE WS-ACC-CLIENT-ID TO ACC-CLIENT-ID
+                                                IN REC-ACCOUNT
+                       END-IF
+      *----------------ACC-BALANCE + CURRENCY
+                       IF WS-IBAN-FS-OK AND WS-ACCT-FS-OK
+                       MOVE 2300 TO WS-RAND-MAX
+                       CALL 'RANDSUB2' USING BY CONTENT "NEXT",
+                         BY REFERENCE WS-RAND-MAX, WS-ACC-RETURN, WS-RC
+                       MOVE WS-ACC-RETURN TO WS-ACC-BALANCE
+                       MOVE WS-ACC-CURRENCY TO ACC-CURRENCY
+                                            IN REC-ACCOUNT
+                       MOVE WS-ACC-BALANCE TO ACC-BALANCE
+                                           IN REC-ACCOUNT
+      *----------------ACC-STATUS
+                       MOVE 100 TO WS-STD-MAX
+                       MOVE 0 TO WS-RAND-RETURN
+                       CALL 'RANDSUB' USING BY CONTENT " ", "NEXT",
+                        BY REFERENCE WS-RAND-MAX, WS-RAND-RETURN, WS-RC
+                        DISPLAY 'RANDSUB: ' WS-RAND-RETURN
+      *                 TODO:
+      *                      IF NBR IS BETWEEN 0 TO 70 -> ACTVIE
+      *                      IF NBR IS BETWEEN 70 TO 90 -> FROZEN
+      *                      IF NBR IS BETWEEN 90 TO 100 -> CLOSED
+      *                 PERFORM 8200-DISPLAY
+                       END-IF
+
+                       IF WS-IBAN-FS-OK AND WS-ACCT-FS-OK
+                          PERFORM 8100-WRITE-ACCT
+                       END-IF
+
+                 END-PERFORM
            END-IF.
-
-           IF WS-IBAN-FS-OK AND WS-ACCT-FS-OK
-              PERFORM 8100-WRITE-ACCT
-           END-IF
-
-           PERFORM 9950-CLOSE-FILES
+           PERFORM 9950-CLOSE-FILES.
            GOBACK.
 
        1000-OPEN-IBAN-FILE.
@@ -126,6 +151,13 @@
            IF NOT WS-ACCT-FS-OK
               PERFORM 9925-ACCT-WRITE-ERROR
            END-IF.
+      * 8200-DISPLAY.
+      *     DISPLAY 'IBAN: ' WS-ACC-IBAN.
+      *     DISPLAY 'ACC-CLIENT-ID: ' WS-ACC-CLIENT-ID.
+      *     DISPLAY 'ACC-CURRENCY: ' WS-ACC-CURRENCY.
+      *     DISPLAY 'ACC-BALANCE: ' WS-ACC-BALANCE.
+      *     DISPLAY 'ACC-STATUS: ' WS-ACC-STATUS.
+      *     DISPLAY 'ACC-LAST-DATE: ' WS-ACC-LAST-DATE.
 
        9900-IBAN-READ-ERROR.
            DISPLAY 'READ ERROR: ' WS-IBAN-FILE-STATUS
