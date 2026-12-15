@@ -8,7 +8,7 @@
       *--------------------
        INPUT-OUTPUT SECTION.
        FILE-CONTROL.
-            SELECT IBAN-FILE    ASSIGN TO IBANLIST
+            SELECT IBAN-FILE    ASSIGN TO IBANSORT
                                 ORGANIZATION IS SEQUENTIAL
                                 ACCESS MODE  IS SEQUENTIAL
                                 FILE STATUS  IS WS-IBAN-FILE-STATUS.
@@ -25,8 +25,8 @@
                           BLOCK CONTAINS 0 RECORDS
                           RECORD CONTAINS 120 CHARACTERS.
         01  REC-IBAN.
-          05 IBAN       PIC X(27).
-          05 FILLER     PIC X(93).
+          05 IBAN       PIC X(34).
+          05 FILLER     PIC X(86).
 
         FD  ACCOUNT-FILE  RECORDING MODE F
                           BLOCK CONTAINS 0 RECORDS

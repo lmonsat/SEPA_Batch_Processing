@@ -20,8 +20,8 @@
                      BLOCK CONTAINS 0 RECORDS
                      RECORD CONTAINS 120 CHARACTERS.
        01  REC-IBAN.
-         05 IBAN       PIC X(27).
-         05 FILLER     PIC X(93).
+         05 IBAN       PIC X(34).
+         05 FILLER     PIC X(86).
       *
        WORKING-STORAGE SECTION.
       *-------------------------------------------------------------
