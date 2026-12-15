@@ -3,6 +3,7 @@
 //SYSPRINT     DD SYSOUT=*
 //PDS          DD DSN=&SYSUID..SEPA,
 //             DISP=SHR
+//* ajouter SYMBOLS=JCLONLY dans la SYSIN DD
 //SYSIN        DD *
   DELETE 'Z77913.SEPA(TRX)' FILE(PDS)
 /*

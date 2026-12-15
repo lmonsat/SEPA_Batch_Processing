@@ -4,9 +4,7 @@
 //* Ordre d'execution :
 //* 1. Premier programme COBOL generations d'IBAN
 //* 2. Tri du fichier IBAN afin de pouvoir l'utiliser en VSAM
-//* 3. Second programme COBOL generations de compte clients
-//* 4. Premier programme REXX generation de transaction SEPA
-//* 5. Dernier programme COBOL de calcul de solde
+//*
 //***********************************************/
 //*
 //* Execution of the first COBOL program /
@@ -21,7 +19,7 @@
 //SYSUDUMP     DD DUMMY
 //***********************************************/
 //*
-//* Sorting the IBANLIST file for later use with VSAM
+//* Sorting the IBANLIST file for later use with VSAM /
 //***********************************************/
 //STEP2A      EXEC PGM=SORT
 //SYSOUT       DD SYSOUT=*
@@ -33,7 +31,7 @@
 //*
 //* SORT FIELDS=NONE -> delete duplicate
 //SYSIN        DD *
-  SORT FIELDS=(1,27,CH,A)
+  SORT FIELDS=(1,34,CH,A)
   SUM  FIELDS=NONE
 /*
 //SORTIN       DD DSN=&SYSUID..ACCOUNT(IBANLIST),
@@ -73,27 +71,39 @@
 /*
 //***********************************************/
 //*
-//* Delete the TRX file if already created
-//* And set the CC=0 to avoid getting cc=0008,
-//* If TRX has not been created
+//* Defining the VSAM Cluster
 //***********************************************/
-//DELTRX      EXEC PGM=IDCAMS
-//SYSPRINT     DD SYSOUT=*
-//PDS          DD DSN=&SYSUID..SEPA,
-//             DISP=SHR
-//SYSIN        DD *
-  DELETE 'Z77913.SEPA(TRX)' FILE(PDS)
-  IF LASTCC = 8 THEN SET MAXCC = 0
+//VSAMDEF     EXEC PGM=IDCAMS
+//SYSPRINT     DD   SYSOUT=*
+//* DEFINE CLUSTER DETAILS
+//* CISZ (lenght) -> Control Interval Size
+//* lenght needs to be a multiple of 512
+//* KEYS (lenght, starting pos) (start at 0)
+//SYSIN        DD *,SYMBOLS=JCLONLY
+ DELETE &SYSUID..CUST.VSAM CLUSTER PURGE
+ SET MAXCC = 0
+ DEFINE    CLUSTER  (NAME(&SYSUID..CUST.VSAM)                 -
+                    TRACKS(10 1)                              -
+                    RECORDSIZE(120, 120)                      -
+                    FREESPACE(10 20)                          -
+                    KEYS(34 0)                                -
+                    INDEXED)                                  -
+           DATA     (NAME(&SYSUID..CUST.VSAM.DATA)            -
+                    CISZ(4096))                               -
+           INDEX    (NAME(&SYSUID..CUST.VSAM.INDEX)           -
+                    CISZ(2048))
 /*
 //***********************************************/
 //*
-//* Execution of the REXX script to generate SEPA transaction /
+//* Loading the VSAM Cluster
 //***********************************************/
-//REXX1       EXEC PGM=IRXJCL,PARM='GENSEPA'
-//SYSEXEC      DD DSN=&SYSUID..REXX,DISP=SHR
-//SEPAIN       DD DSN=&SYSUID..SEPA(TRX),DISP=MOD
-//LISTACCT     DD DSN=&SYSUID..ACCOUNT(IBANLIST),DISP=MOD
-//SYSTSPRT     DD SYSOUT=*,OUTLIM=1000
-//SYSOUT       DD SYSOUT=*,OUTLIM=1000
-//SYSIN        DD DUMMY
+//LOADVSAM EXEC PGM=IDCAMS
+//SYSPRINT DD   SYSOUT=*
+//SYSUT1   DD DSN=&SYSUID..ACCOUNT(ACCTLIST),DISP=SHR
+//SYSUT2   DD DSN=&SYSUID..CUST.VSAM,DISP=OLD
+//SYSIN    DD   *
+  REPRO -
+  INFILE(SYSUT1) -
+  OUTFILE(SYSUT2)
+/*
 //***********************************************/
