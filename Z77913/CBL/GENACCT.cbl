@@ -38,7 +38,7 @@
           05 ACC-BALANCE          PIC S9(11)V99 COMP-3.
           05 ACC-STATUS           PIC X(01).
           05 ACC-LAST-DATE        PIC X(12).
-          05 FILLER               PIC X(52).
+          05 FILLER               PIC X(53).
 
        WORKING-STORAGE SECTION.
       *
@@ -92,7 +92,7 @@
            IF WS-IBAN-FS-OK AND WS-ACCT-FS-OK
       *          100 = 100 ACCT for 100 IBANs previously generated
                  PERFORM VARYING WS-IBAN-INDEX FROM 1 BY 1
-                         UNTIL WS-IBAN-INDEX >= WS-MAX-IBAN
+                         UNTIL WS-IBAN-INDEX > WS-MAX-IBAN
                          OR WS-ERROR-YES
                        IF WS-IBAN-FS-OK AND WS-ACCT-FS-OK
                           PERFORM 8000-READ-IBAN
