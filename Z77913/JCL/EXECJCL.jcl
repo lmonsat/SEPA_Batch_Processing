@@ -77,20 +77,21 @@
 //SYSPRINT     DD   SYSOUT=*
 //* DEFINE CLUSTER DETAILS
 //* CISZ (lenght) -> Control Interval Size
+//* It contains RDF and CIDF with also logical records
 //* lenght needs to be a multiple of 512
 //* KEYS (lenght, starting pos) (start at 0)
 //SYSIN        DD *,SYMBOLS=JCLONLY
- DELETE &SYSUID..CUST.VSAM CLUSTER PURGE
+ DELETE &SYSUID..ACCT.VSAM CLUSTER PURGE
  SET MAXCC = 0
- DEFINE    CLUSTER  (NAME(&SYSUID..CUST.VSAM)                 -
+ DEFINE    CLUSTER  (NAME(&SYSUID..ACCT.VSAM)                 -
                     TRACKS(10 1)                              -
                     RECORDSIZE(120, 120)                      -
                     FREESPACE(10 20)                          -
                     KEYS(34 0)                                -
                     INDEXED)                                  -
-           DATA     (NAME(&SYSUID..CUST.VSAM.DATA)            -
+           DATA     (NAME(&SYSUID..ACCT.VSAM.DATA)            -
                     CISZ(4096))                               -
-           INDEX    (NAME(&SYSUID..CUST.VSAM.INDEX)           -
+           INDEX    (NAME(&SYSUID..ACCT.VSAM.INDEX)           -
                     CISZ(2048))
 /*
 //***********************************************/
@@ -100,7 +101,7 @@
 //LOADVSAM EXEC PGM=IDCAMS
 //SYSPRINT DD   SYSOUT=*
 //SYSUT1   DD DSN=&SYSUID..ACCOUNT(ACCTLIST),DISP=SHR
-//SYSUT2   DD DSN=&SYSUID..CUST.VSAM,DISP=OLD
+//SYSUT2   DD DSN=&SYSUID..ACCT.VSAM,DISP=OLD
 //SYSIN    DD   *
   REPRO -
   INFILE(SYSUT1) -
