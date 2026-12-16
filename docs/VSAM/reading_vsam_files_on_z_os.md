@@ -58,9 +58,9 @@ To inspect raw bytes and packed fields, switch the **Format** field at the top r
 In z/OS editors and File Manager, hexadecimal values are displayed **vertically** directly below each character:
 
 ```text
-000001 BE02733141359140                  CLI0000001EUR....ÑØ.F202612151437
+000001 BE09733593962857                  CLI0000001EUR....ÑØ.F202612161418
        CCFFFFFFFFFFFFFF444444444444444444CDCFFFFFFFCED0000680CFFFFFFFFFFFF
-       25027331413591400000000000000000003390000001549000090C6202612151437
+       25097335939628570000000000000000003390000001549000090C6202612161418
 ```
 
 Each byte is formed by combining the top hex digit (high nibble) and the bottom hex digit (low nibble):
