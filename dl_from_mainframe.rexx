@@ -13,7 +13,7 @@ bold   = esc || '[1m'
 hlq = "Z77913"
 
 /* Liste des membres : <suffixe PDS> <membre> <extension> */
-members.0 = 8
+members.0 = 9
 members.1 = "CBL"  "GENACCT"  ".cbl"
 members.2 = "CBL"  "GENIBAN"  ".cbl"
 members.3 = "CBL"  "RANDSUB"  ".cbl"
@@ -21,7 +21,8 @@ members.4 = "CBL"  "RANDSUB2" ".cbl"
 members.5 = "JCL"  "DELTRX"   ".jcl"
 members.6 = "JCL"  "COMPJCL"  ".jcl"
 members.7 = "JCL"  "EXECJCL"  ".jcl"
-members.8 = "REXX" "GENSEPA"  ".rexx"
+members.8 = "JCL"  "SEPAJCL"  ".jcl"
+members.9 = "REXX" "GENSEPA"  ".rexx"
 
 exit_code = 0
 
