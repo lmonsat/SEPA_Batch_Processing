@@ -11,24 +11,42 @@ The pipeline uses a hybrid storage model reflecting enterprise mainframe banking
 | Dataset / Table | Storage Type | Key / Structure | Role in Pipeline |
 | :--- | :--- | :--- | :--- |
 | **`TB_CLIENT`** | **DB2 Table** | Primary Key: `CLIENT_ID` | Relational customer master (identity, country, KYC compliance status). |
-| **`ACCOUNT`** | **VSAM KSDS** | Primary Key: `IBAN` | Operational account master (`CLIENT_ID`, currency, `COMP-3` balance, status) for direct random-access updates. |
-| **`TRANSACTIONS`** | **Sequential (`PS`)** | `RECFM=FB` | Daily incoming batch of inter-account SEPA credit transfers and edge cases. |
+| **`ACCT.VSAM`** | **VSAM KSDS** | Primary Key: `IBAN` | Operational account master (`CLIENT_ID`, currency, `COMP-3` balance, status) for direct random-access updates. |
+| **`TRX`** | **Sequential (`PS`)** | `RECFM=FB` | Daily incoming batch of inter-account SEPA credit transfers and edge cases. |
 | **`IBANLIST`** | **Sequential (`PS`)** | `RECFM=FB` | Reference list of generated IBANs consumed by the REXX transaction generator. |
+| **`IBANSORT`** | **Sequential (`PS`)** | `RECFM=FB` | Contains IBANs sorted in ascending order with `DFSORT`, used to fill VSAM file as primary keys. |
 | **`TB_MVT_SEPA`** | **DB2 Table** | PK: `TX_ID` / `BATCH_ID` | Persistent audit trail logging settled transactions and ISO 20022 reject codes (`AC01`, `AM04`, `RR04`). |
 
 ---
 
-## Architecture & Workflow
+## JCL Architecture
+
+### 1. `COMPJCL` -> Compilation (`BUILD`)
+- Compiles all COBOL programs (`GENIBAN`, `GENACCT`, and the final clearing program).
+- *(DB2 Enhancement)*: This JCL will also include DB2 precompilation (`DSNHPC`) and the `BIND` step.
+
+### 2. `EXECJCL` -> Reference Data Initialization (`INIT` / VSAM & DB2 Supplying)
+- Runs the base data generation flow (`GENIBAN` -> `DFSORT` -> `GENACCT`).
+- Contains the `IDCAMS` steps dedicated to VSAM (`DELETE` / `DEFINE CLUSTER` / `REPRO` from `ACCTLIST` into the KSDS cluster).
+- *(DB2 Enhancement)*: This JCL will also create and fill the `TB_CLIENT` table in DB2 using the `LOAD` utility.
+
+### 3. `SEPAJCL` -> Daily Batch Processing (`DAILY` / SEPA Clearing)
+- Generates a batch of transactions via the REXX script (`GENSEPA`).
+- Launches the final COBOL program, which reads the sequential transactions (`PS`) and updates balances directly in the pre-filled VSAM KSDS.
+
+---
+
+## General architecture & Workflow
 
 1. **Synthetic Master Data Generation (`COBOL`)**
    - Generates customer profiles (`CLIENT_ID`, KYC status) and valid European IBANs (`FR`, `DE`, `LU`, `BE` with Modulo 97 check digits), outputting fixed-width sequential staging files for both clients and accounts.
 2. **Infrastructure & Storage Provisioning (`JCL` / `IDCAMS` / `DFSORT` / `DB2`)**
    - **DB2 Setup:** Creates `TB_CLIENT` and `TB_MVT_SEPA` tables via DDL, generates COBOL host variable copybooks via `DCLGEN`, and bulk-loads initial customer records using the DB2 `LOAD` utility.
-   - **VSAM Setup:** Sorts initial account records by IBAN via `DFSORT`, defines the `ACCOUNT` **VSAM KSDS** cluster (`DEFINE CLUSTER`), and populates it using `IDCAMS REPRO`.
+   - **VSAM Setup:** Sorts initial account records by IBAN via `DFSORT`, defines the `ACCT.VSAM` **VSAM KSDS** cluster (`DEFINE CLUSTER`), and populates it using `IDCAMS REPRO`.
 3. **SEPA Transaction Generation (`REXX`)**
    - Reads `IBANLIST` to produce realistic batches of SEPA credit transfers, including nominal transfers, unknown IBANs, insufficient funds, and blocked KYC accounts formatted as fixed-width records.
 4. **Batch Clearing & Reconciliation (`COBOL` + `VSAM` + `Embedded SQL`)**
-   - Reads incoming `TRANSACTIONS` sequentially while performing random-access lookups (`READ` / `REWRITE`) against the `ACCOUNT` KSDS and compliance checks (`SELECT`) against `TB_CLIENT`.
+   - Reads incoming `TRANSACTIONS` sequentially while performing random-access lookups (`READ` / `REWRITE`) against the `ACCT.VSAM` KSDS and compliance checks (`SELECT`) against `TB_CLIENT`.
    - Logs every processed or rejected transfer into `TB_MVT_SEPA` with periodic `EXEC SQL COMMIT` checkpoints and standard `FILE STATUS` / `SQLCA` (`SQLCODE`) error handling.
 5. **Audit & Post-Processing Reporting (`COBOL` / `DB2` / `IDCAMS`)**
    - Queries `TB_MVT_SEPA` via DB2 SQL cursors to generate a daily clearing summary (volume by country, settlement rate, and rejection breakdown) alongside `IDCAMS LISTCAT` cluster health metrics.
