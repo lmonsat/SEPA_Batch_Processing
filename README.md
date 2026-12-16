@@ -12,8 +12,9 @@ The pipeline uses a hybrid storage model reflecting enterprise mainframe banking
 | :--- | :--- | :--- | :--- |
 | **`TB_CLIENT`** | **DB2 Table** | Primary Key: `CLIENT_ID` | Relational customer master (identity, country, KYC compliance status). |
 | **`ACCT.VSAM`** | **VSAM KSDS** | Primary Key: `IBAN` | Operational account master (`CLIENT_ID`, currency, `COMP-3` balance, status) for direct random-access updates. |
-| **`TRX`** | **Sequential (`PS`)** | `RECFM=FB` | Daily incoming batch of inter-account SEPA credit transfers and edge cases. |
-| **`IBANLIST`** | **Sequential (`PS`)** | `RECFM=FB` | Reference list of generated IBANs consumed by the REXX transaction generator. |
+| **`ACCTLIST`** | **Sequential (`PS`)** | `RECFM=FB` | Data generated from [`GENACCT.cbl`](/Z77913/CBL/GENACCT.cbl) containing clients informations and will supply the KSDS cluster. |
+| **`TRX`** | **Sequential (`PS`)** | `RECFM=FB` | Daily incoming batch of inter-account SEPA credit transfers and edge cases generated with [`GENSEPA.rexx`](/Z77913/REXX/GENSEPA.rexx). |
+| **`IBANLIST`** | **Sequential (`PS`)** | `RECFM=FB` | Reference list of generated IBANs from [`GENIBAN.cbl`](/Z77913/CBL/GENIBAN.cbl) and consumed by the REXX transaction generator. |
 | **`IBANSORT`** | **Sequential (`PS`)** | `RECFM=FB` | Contains IBANs sorted in ascending order with `DFSORT`, used to fill VSAM file as primary keys. |
 | **`TB_MVT_SEPA`** | **DB2 Table** | PK: `TX_ID` / `BATCH_ID` | Persistent audit trail logging settled transactions and ISO 20022 reject codes (`AC01`, `AM04`, `RR04`). |
 
@@ -21,16 +22,16 @@ The pipeline uses a hybrid storage model reflecting enterprise mainframe banking
 
 ## JCL Architecture
 
-### 1. `COMPJCL` -> Compilation (`BUILD`)
+### 1. [`COMPJCL`](/Z77913/JCL/COMPJCL.jcl) -> Compilation (`BUILD`)
 - Compiles all COBOL programs (`GENIBAN`, `GENACCT`, and the final clearing program).
 - *(DB2 Enhancement)*: This JCL will also include DB2 precompilation (`DSNHPC`) and the `BIND` step.
 
-### 2. `EXECJCL` -> Reference Data Initialization (`INIT` / VSAM & DB2 Supplying)
+### 2. [`EXECJCL`](/Z77913/JCL/EXECJCL.jcl) -> Reference Data Initialization (`INIT` / VSAM & DB2 Supplying)
 - Runs the base data generation flow (`GENIBAN` -> `DFSORT` -> `GENACCT`).
 - Contains the `IDCAMS` steps dedicated to VSAM (`DELETE` / `DEFINE CLUSTER` / `REPRO` from `ACCTLIST` into the KSDS cluster).
 - *(DB2 Enhancement)*: This JCL will also create and fill the `TB_CLIENT` table in DB2 using the `LOAD` utility.
 
-### 3. `SEPAJCL` -> Daily Batch Processing (`DAILY` / SEPA Clearing)
+### 3. [`SEPAJCL`](/Z77913/JCL/SEPAJCL.jcl) -> Daily Batch Processing (`DAILY` / SEPA Clearing)
 - Generates a batch of transactions via the REXX script (`GENSEPA`).
 - Launches the final COBOL program, which reads the sequential transactions (`PS`) and updates balances directly in the pre-filled VSAM KSDS.
 
