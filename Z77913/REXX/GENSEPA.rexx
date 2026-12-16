@@ -1,26 +1,6 @@
-
-/* Allocate output file */
-/* ADDRESS TSO "ALLOC FILE(SEPAIN) DA('Z77913.OUTPUT') MOD REUSE"
-
-IF rc \= 0 THEN DO
-    SAY "Allocation Error, RC =" rc
-    EXIT 8
-END
-*/
-
-
-/*
-iban.1 = "FR7630006000011234567890189"
-iban.2 = "LU280019400544750000"
-iban.3 = "FR7630001007941234567890123"
-iban.4 = "DE89370400440532013000"
-iban.5 = "BE68539007547034"
-iban.count = 5
-*/
-
 /* Declaration */
 /* Reading the IBAN file and writting into a stem variable */
-"EXECIO * DISKR" LISTACCT "(STEM iban. FINIS"
+"EXECIO * DISKR" IBANLIST "(STEM iban. FINIS"
 
 iban.count = iban.0
 
@@ -28,7 +8,7 @@ reason.1 = "Rent Transfer"
 reason.2 = "Car Purchase"
 reason.3 = "Gift"
 reason.4 = "Reimbursement for business travel expenses"
-reason.5 = "EDF Bill 2026/10"
+reason.5 = "Electrical Bill 2026/10"
 reason.6 = "Deposit for Works"
 reason.7 = "Vacation"
 reason.count = 7
