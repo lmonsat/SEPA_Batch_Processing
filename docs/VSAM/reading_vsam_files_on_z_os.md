@@ -76,7 +76,7 @@ Bytes  : C3 D3 C9 F0 F0 ...  -->  "CLI00..." in EBCDIC
 Reading the HEX starting from `CLI0000001...` horizontally gives:
 
 ```hex
-C3 D3 C9 F0 F0 F0 F0 F0 F0 F1 C5 E4 D9 00 00 00 00 69 80 0C C6 F2 F0 F2 F6 F1 F2 F1 F5 F1 F4 F3 F7
+C3 D3 C9 F0 F0 F0 F0 F0 F0 F1 C5 E4 D9 00 00 00 00 69 80 0C C6 F2 F0 F2 F6 F1 F2 F1 F6 F1 F4 F1 F8
 ```
 
 ---
